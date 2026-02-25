@@ -1,0 +1,38 @@
+{
+  "name": "threatforge-soc",
+  "version": "1.0.0",
+  "description": "SOC Analyst Query Intelligence Platform — multi-provider AI support",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "install:anthropic": "npm install @anthropic-ai/sdk",
+    "install:openai": "npm install openai",
+    "install:gemini": "npm install @google/generative-ai",
+    "install:groq": "npm install groq-sdk",
+    "install:mistral": "npm install @mistralai/mistralai"
+  },
+  "dependencies": {
+    "compression": "^1.7.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0",
+    "uuid": "^9.0.0"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^0.24.3",
+    "@google/generative-ai": "^0.14.1",
+    "@mistralai/mistralai": "^1.0.4",
+    "groq-sdk": "^0.7.0",
+    "openai": "^4.47.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

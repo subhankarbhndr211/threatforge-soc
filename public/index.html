@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThreatForge SOC Platform</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080c10;--s1:#0d1117;--s2:#161b22;--s3:#1c2128;--border:#21262d;
+  --cyan:#00d4ff;--orange:#ff6b35;--green:#39ff14;--red:#ff3355;--purple:#a855f7;--yellow:#ffaa00;
+  --text:#e6edf3;--muted:#7d8590;--dim:#484f58;
+}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* ── TOP NAV ── */
+.topnav{display:flex;align-items:center;gap:0;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0;height:52px;padding:0 16px}
+.logo{display:flex;align-items:center;gap:9px;margin-right:24px;text-decoration:none}
+.logo-box{width:30px;height:30px;border:2px solid var(--cyan);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 0 10px rgba(0,212,255,.3)}
+.logo-name{font-weight:700;font-size:16px;letter-spacing:2px;color:var(--cyan)}
+.navbtn{display:flex;align-items:center;gap:6px;padding:6px 13px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid transparent;height:52px;transition:all .15s;white-space:nowrap}
+.navbtn:hover{color:var(--text)}
+.navbtn.on{color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(0,212,255,.04)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{display:flex;align-items:center;gap:5px;font-size:11px;padding:3px 9px;border-radius:20px;font-family:monospace}
+.pill-green{color:var(--green);border:1px solid rgba(57,255,20,.3);background:rgba(57,255,20,.05)}
+.dot{width:5px;height:5px;background:var(--green);border-radius:50%;animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+#ai-badge{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--border);background:var(--s2);color:var(--dim);font-family:monospace;cursor:default}
+#clock{font-size:11px;color:var(--dim);font-family:monospace}
+
+/* ── PAGES ── */
+.page{display:none;flex:1;overflow:hidden}
+.page.on{display:flex}
+
+/* ── SHARED LAYOUT ── */
+.sidebar{width:230px;flex-shrink:0;background:var(--s1);border-right:1px solid var(--border);overflow-y:auto;padding:12px 0}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border)}
+.sb-sec{padding:0 10px;margin-bottom:18px}
+.sb-lbl{font-size:9px;color:var(--dim);letter-spacing:3px;text-transform:uppercase;margin-bottom:6px;padding-left:4px;font-family:monospace}
+.sbtn{width:100%;display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;text-align:left;font-size:12px;font-weight:500;transition:all .15s;margin-bottom:1px}
+.sbtn:hover{background:var(--s2);color:var(--text);border-color:var(--border)}
+.sbtn.on{background:rgba(0,212,255,.08);border-color:rgba(0,212,255,.3);color:var(--cyan)}
+.sbadge{margin-left:auto;font-size:9px;padding:1px 5px;border-radius:8px;font-family:monospace;background:var(--s3);color:var(--dim);border:1px solid var(--border);flex-shrink:0}
+.sbtn.on .sbadge{background:rgba(0,212,255,.1);color:var(--cyan);border-color:rgba(0,212,255,.3)}
+.main-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.content-area{flex:1;overflow-y:auto;padding:16px 18px}
+.content-area::-webkit-scrollbar{width:5px}
+.content-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ── QUERY PAGE ── */
+.qtabs{display:flex;gap:1px;background:var(--border);border-bottom:1px solid var(--border);overflow-x:auto;flex-shrink:0;min-height:36px;align-items:stretch}
+.qtabs::-webkit-scrollbar{height:3px}
+.qtab{padding:0 13px;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;background:var(--s1);color:var(--muted);border:none;white-space:nowrap;border-bottom:2px solid transparent;display:flex;align-items:center;font-family:monospace}
+.qtab.on{background:var(--s2);color:var(--cyan);border-bottom-color:var(--cyan)}
+.izone{padding:13px 16px;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0}
+.irow{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.ilbl{font-size:10px;color:var(--cyan);letter-spacing:2px;font-family:monospace}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}
+.chip{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .15s;user-select:none}
+.chip:hover,.chip.on{border-color:rgba(0,212,255,.5);background:rgba(0,212,255,.07);color:var(--cyan)}
+textarea{width:100%;height:80px;background:var(--s2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:system-ui,sans-serif;font-size:13px;padding:9px 11px;resize:none;outline:none;line-height:1.6;transition:border-color .2s}
+textarea:focus{border-color:rgba(0,212,255,.5)}
+textarea::placeholder{color:var(--dim)}
+.irow2{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.sevs{display:flex;gap:4px}
+.sev{padding:3px 10px;font-size:11px;font-family:monospace;border-radius:4px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .15s}
+.sev.low.a{border-color:var(--green);background:rgba(57,255,20,.08);color:var(--green)}
+.sev.med.a{border-color:var(--yellow);background:rgba(255,170,0,.08);color:var(--yellow)}
+.sev.high.a{border-color:var(--orange);background:rgba(255,107,53,.08);color:var(--orange)}
+.sev.crit.a{border-color:var(--red);background:rgba(255,51,85,.08);color:var(--red)}
+.gbtn{display:flex;align-items:center;gap:7px;padding:7px 18px;background:var(--cyan);border:none;border-radius:6px;color:#000;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.gbtn:hover{box-shadow:0 0 14px rgba(0,212,255,.4)}
+.gbtn:disabled{background:var(--s3);color:var(--cyan);border:1px solid var(--cyan);cursor:not-allowed;box-shadow:none}
+
+/* ── CARDS ── */
+.qcard{background:var(--s1);border:1px solid var(--border);border-radius:7px;margin-bottom:10px;overflow:hidden}
+.qcard:hover{border-color:rgba(0,212,255,.2)}
+.qhead{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:var(--s2);border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.qtitle{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px}
+.qbody{padding:11px 13px}
+.qhide{display:none}
+.badge{font-size:9px;padding:2px 6px;border-radius:10px;font-family:monospace;letter-spacing:1px}
+.bs{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.3)}
+.be{background:rgba(255,107,53,.1);color:var(--orange);border:1px solid rgba(255,107,53,.3)}
+.bc{background:rgba(57,255,20,.1);color:var(--green);border:1px solid rgba(57,255,20,.3)}
+.bp{background:rgba(168,85,247,.1);color:var(--purple);border:1px solid rgba(168,85,247,.3)}
+.br{background:rgba(255,51,85,.1);color:var(--red);border:1px solid rgba(255,51,85,.3)}
+.by{background:rgba(255,170,0,.1);color:var(--yellow);border:1px solid rgba(255,170,0,.3)}
+.cpbtn{padding:3px 8px;font-size:10px;font-family:monospace;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.cpbtn:hover{border-color:var(--cyan);color:var(--cyan)}
+.chev{font-size:10px;color:var(--muted);transition:transform .2s;display:inline-block;margin-left:4px}
+.qdesc{font-size:12px;color:var(--muted);margin-bottom:9px;line-height:1.6;border-left:2px solid rgba(0,212,255,.25);padding-left:8px}
+.code{background:#050810;border:1px solid var(--border);border-radius:5px;padding:11px;font-family:monospace;font-size:11px;line-height:1.8;color:#c9d1d9;overflow-x:auto;white-space:pre;tab-size:2;display:block}
+.notes{margin-top:7px;display:flex;flex-wrap:wrap;gap:4px}
+.note{font-size:10px;padding:2px 7px;border-radius:4px;background:var(--s3);color:var(--muted);border:1px solid var(--border)}
+.mtags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px}
+.mtag{font-size:10px;padding:2px 6px;border-radius:10px;font-family:monospace;background:rgba(255,107,53,.08);color:var(--orange);border:1px solid rgba(255,107,53,.2)}
+.spin{width:12px;height:12px;border:2px solid transparent;border-top-color:currentColor;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ── FEED PAGE ── */
+.feed-toolbar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.filt-btn{padding:4px 12px;border-radius:20px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;font-size:11px;transition:all .15s}
+.filt-btn.on{border-color:var(--cyan);background:rgba(0,212,255,.07);color:var(--cyan)}
+.refresh-btn{margin-left:auto;padding:5px 13px;border-radius:5px;border:1px solid rgba(0,212,255,.3);background:rgba(0,212,255,.07);color:var(--cyan);cursor:pointer;font-size:11px;font-family:monospace;letter-spacing:1px}
+.feed-item{background:var(--s1);border:1px solid var(--border);border-radius:7px;padding:12px 14px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start;transition:border-color .2s}
+.feed-item:hover{border-color:rgba(0,212,255,.2)}
+.fi-icon{font-size:20px;flex-shrink:0;margin-top:2px}
+.fi-body{flex:1;min-width:0}
+.fi-title{font-size:13px;font-weight:600;margin-bottom:4px;line-height:1.4}
+.fi-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.fi-tag{font-size:10px;padding:1px 6px;border-radius:10px;font-family:monospace}
+.fi-time{font-size:10px;color:var(--dim);font-family:monospace}
+.fi-ioc{font-size:11px;color:var(--muted);font-family:monospace;word-break:break-all;background:var(--s3);padding:4px 8px;border-radius:4px;border:1px solid var(--border);margin-bottom:6px}
+.fi-actions{display:flex;gap:6px}
+.fi-btn{padding:3px 9px;font-size:10px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:monospace;transition:all .15s}
+.fi-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.fi-btn.primary{border-color:rgba(0,212,255,.4);color:var(--cyan);background:rgba(0,212,255,.07)}
+
+/* ── ENRICH PAGE ── */
+.enrich-box{max-width:700px;margin:0 auto}
+.enrich-input-row{display:flex;gap:8px;margin-bottom:20px}
+.enrich-input{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;padding:11px 14px;outline:none;font-family:monospace;transition:border-color .2s}
+.enrich-input:focus{border-color:rgba(0,212,255,.5)}
+.enrich-input::placeholder{color:var(--dim)}
+.enrich-btn{padding:11px 20px;background:var(--cyan);border:none;border-radius:6px;color:#000;font-weight:700;font-size:13px;cursor:pointer;letter-spacing:1px}
+.source-card{background:var(--s1);border:1px solid var(--border);border-radius:7px;padding:14px;margin-bottom:10px}
+.sc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sc-name{font-weight:700;font-size:13px}
+.sc-found{font-size:11px;padding:2px 8px;border-radius:10px;font-family:monospace}
+.sc-found.yes{background:rgba(255,51,85,.1);color:var(--red);border:1px solid rgba(255,51,85,.3)}
+.sc-found.no{background:rgba(57,255,20,.1);color:var(--green);border:1px solid rgba(57,255,20,.3)}
+.sc-found.na{background:var(--s3);color:var(--dim);border:1px solid var(--border)}
+.kv-grid{display:grid;grid-template-columns:140px 1fr;gap:4px 12px}
+.kv-k{font-size:11px;color:var(--dim);font-family:monospace}
+.kv-v{font-size:11px;color:var(--text);word-break:break-all}
+.sev-bar{height:6px;border-radius:3px;margin:10px 0;background:var(--s3)}
+.sev-fill{height:100%;border-radius:3px;transition:width .5s}
+.query-tabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.qt{padding:3px 9px;border-radius:4px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;font-size:11px;font-family:monospace;transition:all .15s}
+.qt.on{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.07)}
+
+/* ── LOG LIBRARY ── */
+.platform-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:20px}
+.plat-card{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:16px;cursor:pointer;transition:all .2s;text-align:center}
+.plat-card:hover,.plat-card.on{border-color:rgba(0,212,255,.35);background:rgba(0,212,255,.04)}
+.plat-icon{font-size:32px;margin-bottom:8px}
+.plat-name{font-weight:700;font-size:13px;margin-bottom:4px}
+.plat-count{font-size:11px;color:var(--muted);font-family:monospace}
+.cat-block{background:var(--s1);border:1px solid var(--border);border-radius:7px;margin-bottom:12px;overflow:hidden}
+.cat-head{padding:10px 14px;background:var(--s2);border-bottom:1px solid var(--border);font-weight:700;font-size:12px;letter-spacing:1px;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.cat-source{font-size:10px;color:var(--cyan);font-family:monospace;font-weight:400}
+.event-row{display:grid;grid-template-columns:70px 200px 80px 1fr;gap:12px;padding:9px 14px;border-bottom:1px solid rgba(33,38,45,.7);align-items:start;transition:background .15s;cursor:pointer}
+.event-row:hover{background:rgba(0,212,255,.03)}
+.event-row:last-child{border-bottom:none}
+.ev-id{font-family:monospace;font-size:12px;color:var(--cyan);font-weight:600}
+.ev-name{font-size:12px;font-weight:600}
+.ev-threat{font-size:11px;color:var(--muted);line-height:1.4}
+.ev-desc{font-size:11px;color:var(--muted);line-height:1.5}
+.ev-sev{font-size:9px;padding:2px 6px;border-radius:8px;font-family:monospace;width:fit-content}
+
+/* ── THREATS PAGE ── */
+.threat-plat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:20px}
+.tp-card{background:var(--s1);border:1px solid var(--border);border-radius:7px;padding:14px;cursor:pointer;transition:all .2s}
+.tp-card:hover,.tp-card.on{border-color:rgba(0,212,255,.35);background:rgba(0,212,255,.04)}
+.tp-icon{font-size:24px;margin-bottom:6px}
+.tp-name{font-size:12px;font-weight:700;margin-bottom:4px}
+.tp-count{font-size:11px;color:var(--muted);font-family:monospace}
+.threat-row{background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:all .2s}
+.threat-row:hover{border-color:rgba(0,212,255,.25)}
+.tr-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.tr-name{font-weight:700;font-size:13px;flex:1}
+.tr-body{display:none;padding-top:8px;border-top:1px solid var(--border);margin-top:8px}
+.tr-body.show{display:block}
+.tr-desc{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:8px}
+.tr-logs{font-size:11px;color:var(--dim);font-family:monospace}
+.tr-detect{font-size:11px;color:var(--cyan);background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.15);border-radius:4px;padding:6px 9px;margin-top:6px;line-height:1.5}
+.gen-query-btn{margin-top:8px;padding:5px 12px;border-radius:5px;border:1px solid rgba(0,212,255,.4);background:rgba(0,212,255,.07);color:var(--cyan);cursor:pointer;font-size:11px;font-family:monospace;letter-spacing:1px}
+
+/* ── ACTORS PAGE ── */
+.actor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.actor-card{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:14px;cursor:pointer;transition:all .2s}
+.actor-card:hover{border-color:rgba(0,212,255,.25)}
+.actor-card.on{border-color:rgba(0,212,255,.4)}
+.ac-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ac-icon{font-size:28px}
+.ac-name{font-weight:700;font-size:14px;letter-spacing:.5px}
+.ac-origin{font-size:11px;color:var(--muted)}
+.ac-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.ac-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.ac-detail{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:none}
+.ac-detail.show{display:block}
+.ac-sec{font-size:10px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;font-family:monospace}
+.ac-list{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.ac-tool{font-size:11px;padding:2px 7px;border-radius:4px;background:var(--s3);color:var(--muted);border:1px solid var(--border)}
+
+/* ── MISC ── */
+.page-title{font-size:16px;font-weight:700;letter-spacing:2px;color:var(--cyan);text-transform:uppercase;margin-bottom:14px}
+.page-sub{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6}
+.empty{text-align:center;padding:48px;color:var(--muted);font-size:13px}
+.loading-bar{text-align:center;padding:40px;color:var(--muted);font-family:monospace;font-size:12px}
+.errbox{background:rgba(255,51,85,.07);border:1px solid rgba(255,51,85,.3);border-radius:6px;padding:11px 13px;color:var(--red);font-size:12px;font-family:monospace;margin-bottom:10px}
+.statbar{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.stat{background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:10px 14px;flex:1;min-width:110px}
+.stat-n{font-size:22px;font-weight:700;color:var(--cyan);font-family:monospace}
+.stat-l{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+
+/* ── SEVERITY COLORS ── */
+.sev-INFO{background:rgba(57,255,20,.08);color:var(--green);border:1px solid rgba(57,255,20,.2)}
+.sev-MED,.sev-MEDIUM{background:rgba(255,170,0,.08);color:var(--yellow);border:1px solid rgba(255,170,0,.2)}
+.sev-HIGH{background:rgba(255,107,53,.08);color:var(--orange);border:1px solid rgba(255,107,53,.2)}
+.sev-CRIT,.sev-CRITICAL{background:rgba(255,51,85,.08);color:var(--red);border:1px solid rgba(255,51,85,.2)}
+.sev-LOW{background:rgba(168,85,247,.08);color:var(--purple);border:1px solid rgba(168,85,247,.2)}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="topnav">
+  <a class="logo" href="#">
+    <div class="logo-box">🛡</div>
+    <span class="logo-name">THREAT//FORGE</span>
+  </a>
+  <button class="navbtn on" data-page="query">🔍 Query Builder</button>
+  <button class="navbtn" data-page="feed">📡 Live Feed</button>
+  <button class="navbtn" data-page="enrich">🔬 IOC Enrich</button>
+  <button class="navbtn" data-page="logs">📚 Log Library</button>
+  <button class="navbtn" data-page="threats">🗺 Threat Models</button>
+  <button class="navbtn" data-page="actors">🎭 Threat Actors</button>
+  <div class="nav-right">
+    <div class="pill pill-green"><div class="dot"></div>ONLINE</div>
+    <div id="ai-badge">⏳ AI CHECK</div>
+    <div id="clock"></div>
+  </div>
+</nav>
+
+<!-- ══════════════ PAGE: QUERY BUILDER ══════════════ -->
+<div class="page on" id="page-query">
+  <div class="sidebar" id="qsidebar">
+    <div class="sb-sec">
+      <div class="sb-lbl">SIEM</div>
+      <button class="sbtn on" data-tool="splunk">      🔍 Splunk SPL      <span class="sbadge">SPL</span></button>
+      <button class="sbtn"    data-tool="elastic">     ⚡ Elastic SIEM    <span class="sbadge">KQL</span></button>
+      <button class="sbtn"    data-tool="sentinel">    ☁ Azure Sentinel  <span class="sbadge">KQL</span></button>
+      <button class="sbtn"    data-tool="qradar">      🔷 IBM QRadar      <span class="sbadge">AQL</span></button>
+      <button class="sbtn"    data-tool="chronicle">   🌐 Chronicle       <span class="sbadge">YARA-L</span></button>
+      <button class="sbtn"    data-tool="arcsight">    🔺 ArcSight ESM    <span class="sbadge">CEL</span></button>
+      <button class="sbtn"    data-tool="logrhythm">   📊 LogRhythm       <span class="sbadge">LQL</span></button>
+      <button class="sbtn"    data-tool="sumo">        🎯 Sumo Logic      <span class="sbadge">SuQL</span></button>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-lbl">EDR</div>
+      <button class="sbtn"    data-tool="crowdstrike"> 🦅 CrowdStrike     <span class="sbadge">EQL</span></button>
+      <button class="sbtn"    data-tool="defender">    🛡 MS Defender     <span class="sbadge">KQL</span></button>
+      <button class="sbtn"    data-tool="carbonblack"> ⬛ Carbon Black    <span class="sbadge">CBC</span></button>
+      <button class="sbtn"    data-tool="sentinelone"> 💜 SentinelOne     <span class="sbadge">DQL</span></button>
+      <button class="sbtn"    data-tool="cortex">      🔶 Cortex XDR      <span class="sbadge">XQL</span></button>
+      <button class="sbtn"    data-tool="elastic_edr"> ⚡ Elastic EDR     <span class="sbadge">EQL</span></button>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-lbl">Advanced</div>
+      <button class="sbtn"    data-tool="correlation"> 🔗 Correlation     <span class="sbadge">ALL</span></button>
+    </div>
+  </div>
+  <div class="main-area">
+    <div class="qtabs" id="qtabs"></div>
+    <div class="izone">
+      <div class="irow">
+        <span class="ilbl">// THREAT CONTEXT</span>
+        <span id="selcount" style="font-size:11px;color:var(--dim);font-family:monospace">1 tool selected</span>
+      </div>
+      <div class="chips" id="qchips">
+        <span class="chip" data-text="Lateral movement via RDP across multiple internal hosts after hours">Lateral Movement</span>
+        <span class="chip" data-text="Suspicious PowerShell with Base64 encoded commands and remote downloads">PowerShell Abuse</span>
+        <span class="chip" data-text="Brute force login attempts against admin accounts">Brute Force</span>
+        <span class="chip" data-text="C2 beacon traffic with regular intervals to unusual external IPs">C2 Beaconing</span>
+        <span class="chip" data-text="Data exfiltration over DNS tunneling to external domain">DNS Exfil</span>
+        <span class="chip" data-text="Ransomware file encryption with shadow copy deletion">Ransomware</span>
+        <span class="chip" data-text="Mimikatz credential dumping from LSASS process memory">Cred Dump</span>
+        <span class="chip" data-text="Persistence via registry run keys and scheduled task creation">Persistence</span>
+        <span class="chip" data-text="What user other than root is present on the Linux server">Linux Users</span>
+        <span class="chip" data-text="MFA fatigue attack on Azure AD accounts">MFA Fatigue</span>
+      </div>
+      <textarea id="qctx" placeholder="Describe your threat scenario or question...
+
+Example: What users other than root exist on the Linux server?
+Example: Detect lateral movement via pass-the-hash in Windows AD"></textarea>
+      <div class="irow2">
+        <div class="sevs">
+          <button class="sev low"   data-sev="LOW">LOW</button>
+          <button class="sev med a" data-sev="MED">MED</button>
+          <button class="sev high"  data-sev="HIGH">HIGH</button>
+          <button class="sev crit"  data-sev="CRIT">CRIT</button>
+        </div>
+        <button class="gbtn" id="gbtn">⚡ GENERATE</button>
+      </div>
+    </div>
+    <div class="content-area" id="qoutput">
+      <div class="empty" id="qwelcome">
+        <div style="font-size:40px;margin-bottom:12px">🛡</div>
+        <div style="font-size:16px;font-weight:700;color:var(--cyan);letter-spacing:2px;margin-bottom:8px">SOC QUERY INTELLIGENCE</div>
+        <div style="max-width:400px;margin:0 auto;color:var(--muted);font-size:12px;line-height:1.7">Select platforms · Describe threat · Generate queries for every tool instantly</div>
+      </div>
+      <div id="qresults" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: LIVE FEED ══════════════ -->
+<div class="page" id="page-feed">
+  <div class="main-area">
+    <div class="feed-toolbar">
+      <span style="font-size:11px;color:var(--dim);font-family:monospace;margin-right:4px">FILTER:</span>
+      <button class="filt-btn on" data-filter="all">All</button>
+      <button class="filt-btn" data-filter="malware">🦠 Malware</button>
+      <button class="filt-btn" data-filter="ioc">🎯 IOCs</button>
+      <button class="filt-btn" data-filter="url">🔗 URLs</button>
+      <button class="filt-btn" data-filter="cve">⚠️ CVEs</button>
+      <button class="refresh-btn" id="feedRefresh">↺ REFRESH</button>
+      <span id="feed-ts" style="font-size:10px;color:var(--dim);font-family:monospace"></span>
+    </div>
+    <div class="content-area" id="feed-content">
+      <div class="loading-bar">📡 Loading live threat intelligence...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: IOC ENRICH ══════════════ -->
+<div class="page" id="page-enrich">
+  <div class="content-area">
+    <div class="enrich-box">
+      <div class="page-title">🔬 IOC Enrichment</div>
+      <div class="page-sub">Paste any indicator — IP, domain, file hash (MD5/SHA256), URL, or CVE — to instantly enrich it across multiple threat intelligence sources and get ready-to-run SIEM queries.</div>
+      <div class="enrich-input-row">
+        <input class="enrich-input" id="ioc-input" placeholder="45.33.32.156  /  evil.com  /  sha256hash  /  CVE-2024-1234" autocomplete="off" spellcheck="false">
+        <button class="enrich-btn" id="enrich-btn">ENRICH →</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px">
+        <span class="chip" data-ioc="45.33.32.156" onclick="setIOC(this)">Sample IP</span>
+        <span class="chip" data-ioc="evil-domain.ru" onclick="setIOC(this)">Sample Domain</span>
+        <span class="chip" data-ioc="44d88612fea8a8f36de82e1278abb02f" onclick="setIOC(this)">Sample MD5</span>
+      </div>
+      <div id="enrich-results"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: LOG LIBRARY ══════════════ -->
+<div class="page" id="page-logs">
+  <div class="content-area" id="logs-content">
+    <div class="page-title">📚 Log Source Library</div>
+    <div class="page-sub">Click a platform to explore all log sources, event IDs, and what threats each event can detect.</div>
+    <div class="platform-grid" id="log-platform-grid"></div>
+    <div id="log-events-area"></div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: THREAT MODELS ══════════════ -->
+<div class="page" id="page-threats">
+  <div class="content-area" id="threats-content">
+    <div class="page-title">🗺 Threat Model Navigator</div>
+    <div class="page-sub">Select a platform to see all known threat scenarios, attack techniques, and detection strategies.</div>
+    <div class="threat-plat-grid" id="threat-plat-grid"></div>
+    <div id="threat-detail"></div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: THREAT ACTORS ══════════════ -->
+<div class="page" id="page-actors">
+  <div class="content-area" id="actors-content">
+    <div class="page-title">🎭 Threat Actor Tracker</div>
+    <div class="page-sub">Known APT groups, criminal organizations, and their techniques, tools, and campaigns.</div>
+    <div class="actor-grid" id="actor-grid"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+var qSelected = ['splunk'];
+var qSeverity = 'MED';
+var qStore    = {};
+var feedData  = [];
+var feedFilter= 'all';
+
+// ═══════════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════════
+setInterval(function(){
+  var el = document.getElementById('clock');
+  if(el){ var t=new Date().toUTCString(); el.textContent=t.slice(17,25)+' UTC'; }
+}, 1000);
+
+// ═══════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════
+document.querySelectorAll('.navbtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+    document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+    btn.classList.add('on');
+    var pg = document.getElementById('page-' + btn.getAttribute('data-page'));
+    if(pg) pg.classList.add('on');
+    // Lazy load pages
+    var p = btn.getAttribute('data-page');
+    if(p === 'feed' && feedData.length === 0) loadFeed();
+    if(p === 'logs' && !document.getElementById('log-platform-grid').innerHTML) loadLogs();
+    if(p === 'threats' && !document.getElementById('threat-plat-grid').innerHTML) loadThreats();
+    if(p === 'actors' && !document.getElementById('actor-grid').innerHTML) loadActors();
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+// AI STATUS CHECK
+// ═══════════════════════════════════════════════════════
+fetch('/api/queries/status').then(function(r){ return r.json(); }).then(function(d){
+  var b = document.getElementById('ai-badge');
+  if(d.aiEnabled){
+    b.textContent = '🤖 ' + (d.provider||'AI').toUpperCase() + ' ACTIVE';
+    b.style.cssText = 'font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid rgba(57,255,20,.4);background:rgba(57,255,20,.07);color:var(--green);font-family:monospace';
+  } else {
+    b.textContent = '📋 TEMPLATE MODE';
+    b.style.cssText = 'font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid rgba(255,170,0,.4);background:rgba(255,170,0,.07);color:#ffaa00;font-family:monospace';
+  }
+}).catch(function(){ document.getElementById('ai-badge').textContent = '⚠️ OFFLINE'; });
+
+// ═══════════════════════════════════════════════════════
+// QUERY BUILDER
+// ═══════════════════════════════════════════════════════
+document.getElementById('qsidebar').addEventListener('click', function(e){
+  var btn = e.target.closest('.sbtn');
+  if(!btn || !btn.getAttribute('data-tool')) return;
+  var tool = btn.getAttribute('data-tool');
+  var idx  = qSelected.indexOf(tool);
+  if(idx >= 0){ qSelected.splice(idx,1); btn.classList.remove('on'); }
+  else { qSelected.push(tool); btn.classList.add('on'); }
+  renderQTabs();
+  document.getElementById('selcount').textContent = qSelected.length + ' tool' + (qSelected.length!==1?'s':'') + ' selected';
+});
+
+var QNAMES = { splunk:'Splunk SPL', elastic:'Elastic SIEM', sentinel:'Azure Sentinel',
+  qradar:'IBM QRadar', chronicle:'Google Chronicle', arcsight:'ArcSight ESM',
+  logrhythm:'LogRhythm', sumo:'Sumo Logic', crowdstrike:'CrowdStrike',
+  defender:'MS Defender', carbonblack:'Carbon Black', sentinelone:'SentinelOne',
+  cortex:'Cortex XDR', elastic_edr:'Elastic EDR', correlation:'Correlation' };
+
+function renderQTabs(){
+  var bar = document.getElementById('qtabs');
+  bar.innerHTML = '';
+  qSelected.forEach(function(t){
+    var d = document.createElement('div');
+    d.className = 'qtab on';
+    d.textContent = QNAMES[t] || t;
+    bar.appendChild(d);
+  });
+}
+renderQTabs();
+
+document.querySelector('.sevs').addEventListener('click', function(e){
+  var btn = e.target.closest('.sev');
+  if(!btn) return;
+  document.querySelectorAll('.sev').forEach(function(b){ b.classList.remove('a'); });
+  btn.classList.add('a');
+  qSeverity = btn.getAttribute('data-sev');
+});
+
+document.getElementById('qchips').addEventListener('click', function(e){
+  var chip = e.target.closest('.chip');
+  if(!chip) return;
+  chip.classList.toggle('on');
+  var ta = document.getElementById('qctx');
+  if(chip.classList.contains('on'))
+    ta.value = (ta.value.trim() ? ta.value.trim()+'\n' : '') + chip.getAttribute('data-text');
+});
+
+document.getElementById('gbtn').addEventListener('click', doGenerate);
+
+async function doGenerate(){
+  var ctx = document.getElementById('qctx').value.trim();
+  if(ctx.length < 5){ flash(document.getElementById('qctx')); return; }
+  if(qSelected.length === 0){ alert('Select at least one tool.'); return; }
+  var btn = document.getElementById('gbtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spin" style="border-top-color:#000"></div> GENERATING...';
+  document.getElementById('qwelcome').style.display = 'none';
+  var res = document.getElementById('qresults');
+  res.style.display = 'block';
+  res.innerHTML = '<div class="loading-bar">⚡ Generating for ' + qSelected.length + ' platform(s)...</div>';
+  try {
+    var r = await fetch('/api/queries/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ context:ctx, tools:qSelected.slice(), severity:qSeverity })
+    });
+    var data = await r.json();
+    if(!r.ok) throw new Error(data.error || 'Server error ' + r.status);
+    renderQResults(data);
+  } catch(err){
+    res.innerHTML = '<div class="errbox">❌ ' + esc(err.message) + '</div>';
+  }
+  btn.disabled = false; btn.innerHTML = '⚡ GENERATE';
+}
+
+function renderQResults(data){
+  qStore = {};
+  var res = document.getElementById('qresults');
+  var engineBadge = data.engine && data.engine.includes('template')
+    ? '<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(255,170,0,.1);color:#ffaa00;border:1px solid rgba(255,170,0,.3);font-family:monospace">📋 TEMPLATE</span>'
+    : '<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(57,255,20,.1);color:var(--green);border:1px solid rgba(57,255,20,.3);font-family:monospace">🤖 AI</span>';
+  res.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">'
+    + '<div style="font-size:14px;font-weight:700;color:var(--cyan);letter-spacing:2px;text-transform:uppercase">⚡ ' + data.totalQueries + ' Quer' + (data.totalQueries===1?'y':'ies') + ' Generated</div>'
+    + '<div style="display:flex;gap:8px;align-items:center">' + engineBadge + '<span style="font-size:11px;color:var(--dim);font-family:monospace">' + esc(data.severity) + '</span></div></div>'
+    + (data.warning ? '<div class="errbox" style="border-color:rgba(255,170,0,.3);color:#ffaa00;background:rgba(255,170,0,.07)">⚠️ '+esc(data.warning)+'</div>' : '');
+
+  data.queries.forEach(function(q, i){
+    var bc = q.type==='SIEM'?'bs':q.type==='EDR'?'be':'bc';
+    var card = document.createElement('div');
+    card.className = 'qcard';
+    if(q.isCorrelation){
+      var rh = (q.rules||[]).map(function(r){
+        var mh = (r.mitre||[]).map(function(m){ return '<span class="mtag">'+esc(m)+'</span>'; }).join('');
+        return '<div style="background:#050810;border:1px solid rgba(57,255,20,.12);border-radius:5px;padding:10px;margin-bottom:7px">'
+          +'<div style="font-weight:700;font-size:12px;color:var(--green);margin-bottom:4px;letter-spacing:1px">'+esc(r.title)+'</div>'
+          +(mh?'<div class="mtags">'+mh+'</div>':'')
+          +'<div style="font-size:11px;color:var(--muted);line-height:1.7;white-space:pre-line">'+esc(r.desc)+'</div></div>';
+      }).join('');
+      card.innerHTML = '<div class="qhead" data-ci="'+i+'"><div class="qtitle">'+esc(q.icon||'🔗')+' '+esc(q.platform)+' <span class="badge bc">CORRELATION</span></div><span class="chev">▼</span></div>'
+        +'<div class="qbody" id="qb'+i+'"><div class="qdesc">'+esc(q.description)+'</div>'+rh+'</div>';
+    } else {
+      qStore['q'+i] = q.query;
+      var mh = (q.mitre||[]).map(function(m){ return '<span class="mtag">'+esc(m)+'</span>'; }).join('');
+      var nh = (q.notes||[]).map(function(n){ return '<span class="note">💡 '+esc(n)+'</span>'; }).join('');
+      card.innerHTML = '<div class="qhead" data-ci="'+i+'"><div class="qtitle">'+esc(q.icon||'')+' '+esc(q.platform)
+        +' <span class="badge '+bc+'">'+esc(q.language)+'</span>'
+        +' <span class="badge '+bc+'">'+esc(q.type)+'</span></div>'
+        +'<div style="display:flex;gap:6px;align-items:center"><button class="cpbtn" data-qi="'+i+'" onclick="cpQ('+i+',event)">COPY</button><span class="chev">▼</span></div></div>'
+        +'<div class="qbody" id="qb'+i+'"><div class="qdesc">'+esc(q.description)+'</div>'
+        +(mh?'<div class="mtags">'+mh+'</div>':'')
+        +'<pre class="code">'+esc(q.query)+'</pre>'
+        +(nh?'<div class="notes">'+nh+'</div>':'')+'</div>';
+    }
+    card.style.cssText='opacity:0;transform:translateY(8px);transition:all .25s ease';
+    res.appendChild(card);
+    ;(function(el){ setTimeout(function(){ el.style.opacity='1';el.style.transform='translateY(0)'; }, i*60); })(card);
+  });
+
+  res.addEventListener('click', function(e){
+    var head = e.target.closest('.qhead');
+    if(!head||e.target.closest('.cpbtn')) return;
+    var i = head.getAttribute('data-ci');
+    var body = document.getElementById('qb'+i);
+    var chev = head.querySelector('.chev');
+    if(body){ body.classList.toggle('qhide'); if(chev) chev.style.transform = body.classList.contains('qhide')?'rotate(-90deg)':''; }
+  });
+}
+
+function cpQ(i, e){
+  if(e) e.stopPropagation();
+  var q = qStore['q'+i];
+  var btn = document.querySelector('.cpbtn[data-qi="'+i+'"]');
+  if(!q||!btn) return;
+  navigator.clipboard.writeText(q).then(function(){
+    btn.textContent='✓ COPIED'; btn.style.color='var(--green)'; btn.style.borderColor='var(--green)';
+    setTimeout(function(){ btn.textContent='COPY'; btn.style.color=''; btn.style.borderColor=''; }, 2000);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// LIVE FEED
+// ═══════════════════════════════════════════════════════
+var feedCurrentFilter = 'all';
+
+document.querySelector('.feed-toolbar').addEventListener('click', function(e){
+  var btn = e.target.closest('.filt-btn');
+  if(btn){
+    document.querySelectorAll('.filt-btn').forEach(function(b){ b.classList.remove('on'); });
+    btn.classList.add('on');
+    feedCurrentFilter = btn.getAttribute('data-filter');
+    renderFeed();
+    return;
+  }
+  if(e.target.id === 'feedRefresh') loadFeed();
+});
+
+async function loadFeed(){
+  document.getElementById('feed-content').innerHTML = '<div class="loading-bar">📡 Fetching live threat intelligence from MalwareBazaar, ThreatFox, URLhaus, CISA KEV...</div>';
+  try {
+    var r = await fetch('/api/feed');
+    var data = await r.json();
+    feedData = data.items || [];
+    document.getElementById('feed-ts').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    renderFeed();
+  } catch(err){
+    document.getElementById('feed-content').innerHTML = '<div class="errbox">❌ Failed to load feed: ' + esc(err.message) + '</div>';
+  }
+}
+
+function renderFeed(){
+  var el = document.getElementById('feed-content');
+  var items = feedCurrentFilter === 'all' ? feedData : feedData.filter(function(i){ return i.type === feedCurrentFilter; });
+  if(!items.length){ el.innerHTML = '<div class="empty">No items for this filter</div>'; return; }
+
+  // Stats bar
+  var counts = {};
+  feedData.forEach(function(i){ counts[i.type] = (counts[i.type]||0)+1; });
+  var statsHtml = '<div class="statbar">';
+  [['Total',feedData.length,'cyan'],['Malware',counts.malware||0,'orange'],['IOCs',counts.ioc||0,'green'],['URLs',counts.url||0,'purple'],['CVEs',counts.cve||0,'red']].forEach(function(s){
+    statsHtml += '<div class="stat"><div class="stat-n" style="color:var(--'+s[2]+')">'+s[1]+'</div><div class="stat-l">'+s[0]+'</div></div>';
+  });
+  statsHtml += '</div>';
+
+  var html = statsHtml;
+  items.forEach(function(item){
+    var sevCls = 'sev-' + (item.severity||'MED');
+    var typeIcon = {malware:'🦠',ioc:'🎯',url:'🔗',cve:'⚠️'}[item.type] || '📌';
+    var iocVal = item.ioc ? Object.values(item.ioc).filter(Boolean).join(' · ') : item.value || '';
+    html += '<div class="feed-item">'
+      + '<div class="fi-icon">'+typeIcon+'</div>'
+      + '<div class="fi-body">'
+      + '<div class="fi-title">'+esc(item.title)+'</div>'
+      + '<div class="fi-meta">'
+      + '<span class="fi-tag '+sevCls+'">'+esc(item.severity)+'</span>'
+      + '<span class="fi-tag" style="background:var(--s3);color:var(--muted);border:1px solid var(--border);font-family:monospace;font-size:10px;padding:1px 6px;border-radius:10px">'+esc(item.source)+'</span>'
+      + (item.family ? '<span class="fi-tag" style="background:rgba(168,85,247,.08);color:var(--purple);border:1px solid rgba(168,85,247,.2);font-family:monospace;font-size:10px;padding:1px 6px;border-radius:10px">'+esc(item.family)+'</span>' : '')
+      + '<span class="fi-time">'+(item.firstSeen||'').slice(0,16)+'</span>'
+      + '</div>'
+      + (iocVal ? '<div class="fi-ioc">'+esc(iocVal.slice(0,120))+'</div>' : '')
+      + '<div class="fi-actions">'
+      + '<button class="fi-btn primary" onclick="enrichFromFeed(\''+esc(item.value||'')+'\')">🔬 Enrich</button>'
+      + '<button class="fi-btn" onclick="queryFromFeed(\''+esc(item.value||'')+'\',\''+esc(item.type||'')+'\')">⚡ Query</button>'
+      + '<button class="fi-btn" onclick="copyIOC(\''+esc(item.value||'')+'\',this)">📋 Copy IOC</button>'
+      + '</div></div></div>';
+  });
+  el.innerHTML = html;
+}
+
+function enrichFromFeed(ioc){
+  document.getElementById('ioc-input').value = ioc;
+  document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelector('[data-page="enrich"]').classList.add('on');
+  document.getElementById('page-enrich').classList.add('on');
+  doEnrich();
+}
+
+function queryFromFeed(ioc, type){
+  document.getElementById('qctx').value = 'Search for ' + type + ' indicator: ' + ioc;
+  document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelector('[data-page="query"]').classList.add('on');
+  document.getElementById('page-query').classList.add('on');
+}
+
+function copyIOC(val, btn){
+  navigator.clipboard.writeText(val).then(function(){ btn.textContent='✓ Copied'; setTimeout(function(){ btn.textContent='📋 Copy IOC'; }, 1500); });
+}
+
+// ═══════════════════════════════════════════════════════
+// IOC ENRICHMENT
+// ═══════════════════════════════════════════════════════
+function setIOC(el){ document.getElementById('ioc-input').value = el.getAttribute('data-ioc'); }
+document.getElementById('enrich-btn').addEventListener('click', doEnrich);
+document.getElementById('ioc-input').addEventListener('keydown', function(e){ if(e.key==='Enter') doEnrich(); });
+
+async function doEnrich(){
+  var ioc = document.getElementById('ioc-input').value.trim();
+  if(!ioc) return;
+  var res = document.getElementById('enrich-results');
+  res.innerHTML = '<div class="loading-bar"><div class="spin" style="border-top-color:var(--cyan)"></div> Enriching across threat intelligence sources...</div>';
+  try {
+    var r = await fetch('/api/enrich', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ioc })
+    });
+    var data = await r.json();
+    if(!r.ok) throw new Error(data.error);
+    renderEnrich(data);
+  } catch(err){
+    res.innerHTML = '<div class="errbox">❌ '+esc(err.message)+'</div>';
+  }
+}
+
+function renderEnrich(d){
+  var sevColors = { HIGH:'var(--red)', MED:'var(--orange)', LOW:'var(--green)', UNKNOWN:'var(--dim)' };
+  var sevPct    = { HIGH:85, MED:55, LOW:15, UNKNOWN:5 };
+  var html = '<div style="background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:14px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">'
+    + '<div><div style="font-size:14px;font-weight:700;margin-bottom:3px">'+esc(d.ioc)+'</div>'
+    + '<div style="font-size:11px;color:var(--muted);font-family:monospace">TYPE: '+esc((d.type||'').toUpperCase())+'</div></div>'
+    + '<span class="badge sev-' + d.severity + '" style="font-size:12px;padding:4px 12px">' + esc(d.severity) + '</span></div>'
+    + '<div class="sev-bar"><div class="sev-fill" style="width:'+( sevPct[d.severity]||5)+'%;background:'+sevColors[d.severity]+'"></div></div>'
+    + '</div>';
+
+  // Sources
+  var srcIcons = { malwareBazaar:'🦠', threatFox:'🎯', abuseIPDB:'🌐', virusTotal:'🔬' };
+  var srcNames = { malwareBazaar:'MalwareBazaar', threatFox:'ThreatFox', abuseIPDB:'AbuseIPDB', virusTotal:'VirusTotal' };
+  for(var src in d.sources){
+    var s = d.sources[src];
+    var found = s.found;
+    html += '<div class="source-card">'
+      +'<div class="sc-head"><div class="sc-name">'+(srcIcons[src]||'📌')+' '+(srcNames[src]||src)+'</div>'
+      +'<span class="sc-found '+(found===true?'yes':found===false?'no':'na')+'">'+(found===true?'⚠️ FOUND':found===false?'✅ CLEAN':'N/A')+'</span></div>';
+    if(s.note){ html += '<div style="font-size:11px;color:var(--dim)">'+esc(s.note)+'</div>'; }
+    else {
+      html += '<div class="kv-grid">';
+      for(var k in s){
+        if(k==='found') continue;
+        var val = s[k];
+        if(Array.isArray(val)) val = val.join(', ');
+        html += '<div class="kv-k">'+esc(k)+'</div><div class="kv-v">'+esc(String(val))+'</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+
+  // Queries
+  if(d.queries && Object.keys(d.queries).length > 0){
+    html += '<div style="background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:14px">'
+      +'<div style="font-size:12px;font-weight:700;letter-spacing:1px;color:var(--cyan);margin-bottom:10px">⚡ READY-TO-RUN QUERIES</div>'
+      +'<div class="query-tabs" id="etabs">';
+    var qkeys = Object.keys(d.queries);
+    qkeys.forEach(function(k,i){ html += '<button class="qt'+(i===0?' on':'')+'" data-qk="'+k+'">'+k+'</button>'; });
+    html += '</div><pre class="code" id="eq-display">'+esc(d.queries[qkeys[0]])+'</pre>'
+      +'<button class="fi-btn primary" style="margin-top:8px" onclick="cpEnrichQ()">📋 Copy Query</button></div>';
+    var _eqData = d.queries;
+    setTimeout(function(){
+      document.getElementById('etabs') && document.getElementById('etabs').addEventListener('click', function(e){
+        var btn = e.target.closest('.qt');
+        if(!btn) return;
+        document.querySelectorAll('#etabs .qt').forEach(function(b){ b.classList.remove('on'); });
+        btn.classList.add('on');
+        var display = document.getElementById('eq-display');
+        if(display) display.textContent = _eqData[btn.getAttribute('data-qk')] || '';
+      });
+    }, 50);
+  }
+
+  document.getElementById('enrich-results').innerHTML = html;
+}
+
+function cpEnrichQ(){
+  var el = document.getElementById('eq-display');
+  if(!el) return;
+  navigator.clipboard.writeText(el.textContent).then(function(){
+    var btn = document.querySelector('[onclick="cpEnrichQ()"]');
+    if(btn){ btn.textContent='✓ Copied'; setTimeout(function(){ btn.textContent='📋 Copy Query'; }, 1500); }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// LOG LIBRARY
+// ═══════════════════════════════════════════════════════
+async function loadLogs(){
+  try {
+    var r = await fetch('/api/logs');
+    var data = await r.json();
+    var grid = document.getElementById('log-platform-grid');
+    grid.innerHTML = '';
+    for(var k in data.platforms){
+      var p = data.platforms[k];
+      ;(function(key, plat){
+        var card = document.createElement('div');
+        card.className = 'plat-card';
+        card.innerHTML = '<div class="plat-icon">'+plat.icon+'</div><div class="plat-name">'+esc(plat.label)+'</div><div class="plat-count">'+plat.totalEvents+' events</div>';
+        card.addEventListener('click', function(){ loadLogPlatform(key, card); });
+        grid.appendChild(card);
+      })(k, p);
+    }
+  } catch(err){ document.getElementById('log-platform-grid').innerHTML = '<div class="errbox">Failed to load</div>'; }
+}
+
+async function loadLogPlatform(key, cardEl){
+  document.querySelectorAll('.plat-card').forEach(function(c){ c.classList.remove('on'); });
+  cardEl.classList.add('on');
+  var area = document.getElementById('log-events-area');
+  area.innerHTML = '<div class="loading-bar">Loading events...</div>';
+  try {
+    var r = await fetch('/api/logs?platform=' + key);
+    var data = await r.json();
+    var html = '';
+    for(var catKey in data.categories){
+      var cat = data.categories[catKey];
+      html += '<div class="cat-block"><div class="cat-head" onclick="toggleCat(this)">'
+        +'<div>'+esc(cat.label)+' <span class="badge bs" style="font-size:9px">'+cat.events.length+' events</span></div>'
+        +'<div class="cat-source">'+esc(cat.source)+'</div></div><div class="cat-body">';
+      html += '<div class="event-row" style="background:var(--s3);color:var(--dim);font-size:10px;font-family:monospace;letter-spacing:1px"><span>EVENT ID</span><span>NAME</span><span>SEVERITY</span><span>DESCRIPTION</span></div>';
+      cat.events.forEach(function(ev){
+        html += '<div class="event-row" onclick="enrichFromEventID(\''+esc(ev.id)+'\')">'
+          +'<span class="ev-id">'+esc(ev.id)+'</span>'
+          +'<div><div class="ev-name">'+esc(ev.name)+'</div><div style="font-size:10px;color:var(--orange);margin-top:2px;font-family:monospace">'+esc(ev.mitre||'')+'</div><div style="font-size:10px;color:var(--muted);margin-top:1px">🎯 '+esc(ev.threat)+'</div></div>'
+          +'<span class="ev-sev badge sev-'+esc(ev.severity)+'">'+esc(ev.severity)+'</span>'
+          +'<span class="ev-desc">'+esc(ev.desc)+'</span>'
+          +'</div>';
+      });
+      html += '</div></div>';
+    }
+    area.innerHTML = html;
+  } catch(err){ area.innerHTML = '<div class="errbox">Failed: '+esc(err.message)+'</div>'; }
+}
+
+function toggleCat(head){
+  var body = head.nextElementSibling;
+  if(body){ body.style.display = body.style.display === 'none' ? '' : 'none'; }
+}
+
+function enrichFromEventID(id){
+  document.getElementById('qctx').value = 'Detect suspicious activity related to Windows Event ID ' + id;
+  document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelector('[data-page="query"]').classList.add('on');
+  document.getElementById('page-query').classList.add('on');
+}
+
+// ═══════════════════════════════════════════════════════
+// THREAT MODELS
+// ═══════════════════════════════════════════════════════
+async function loadThreats(){
+  try {
+    var r = await fetch('/api/threats');
+    var data = await r.json();
+    var grid = document.getElementById('threat-plat-grid');
+    grid.innerHTML = '';
+    for(var k in data){
+      ;(function(key, p){
+        var card = document.createElement('div');
+        card.className = 'tp-card';
+        card.innerHTML = '<div class="tp-icon">'+esc(p.icon)+'</div><div class="tp-name">'+esc(p.label)+'</div><div class="tp-count">'+p.count+' threats</div>';
+        card.addEventListener('click', function(){ loadThreatPlatform(key, card); });
+        grid.appendChild(card);
+      })(k, data[k]);
+    }
+  } catch(err){}
+}
+
+async function loadThreatPlatform(key, cardEl){
+  document.querySelectorAll('.tp-card').forEach(function(c){ c.classList.remove('on'); });
+  cardEl.classList.add('on');
+  var area = document.getElementById('threat-detail');
+  area.innerHTML = '<div class="loading-bar">Loading threats...</div>';
+  try {
+    var r = await fetch('/api/threats/' + key);
+    var data = await r.json();
+    var html = '<div style="margin-bottom:12px;font-size:14px;font-weight:700;color:var(--cyan)">'+esc(data.icon)+' '+esc(data.label)+' — Threat Matrix</div>';
+    data.threats.forEach(function(t, i){
+      html += '<div class="threat-row" id="tr'+i+'">'
+        +'<div class="tr-head">'
+        +'<span style="font-size:18px">'+({CRIT:'🔴',HIGH:'🟠',MED:'🟡',LOW:'🟢'}[t.severity]||'⚪')+'</span>'
+        +'<div class="tr-name">'+esc(t.name)+'</div>'
+        +'<span class="badge sev-'+t.severity+'">'+t.severity+'</span>'
+        +'<span class="badge" style="background:rgba(255,107,53,.08);color:var(--orange);border:1px solid rgba(255,107,53,.2);font-family:monospace;font-size:9px">'+esc(t.mitre)+'</span>'
+        +'</div>'
+        +'<div class="tr-body" id="trb'+i+'">'
+        +'<div class="tr-desc">'+esc(t.desc)+'</div>'
+        +(t.logs ? '<div class="tr-logs">📋 Relevant logs: '+esc(t.logs.join(', '))+'</div>' : '')
+        +(t.detect ? '<div class="tr-detect">🔍 '+esc(t.detect)+'</div>' : '')
+        +'<button class="gen-query-btn" onclick="queryFromThreat(\''+esc(t.name)+'\',\''+esc(t.desc)+'\')">⚡ Generate Detection Query</button>'
+        +'</div></div>';
+    });
+    area.innerHTML = html;
+    area.addEventListener('click', function(e){
+      var row = e.target.closest('.threat-row');
+      if(!row || e.target.closest('.gen-query-btn')) return;
+      var idx = row.id.replace('tr','');
+      var body = document.getElementById('trb'+idx);
+      if(body) body.classList.toggle('show');
+    });
+  } catch(err){ area.innerHTML = '<div class="errbox">'+esc(err.message)+'</div>'; }
+}
+
+function queryFromThreat(name, desc){
+  document.getElementById('qctx').value = 'Detect ' + name + ': ' + desc;
+  document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelector('[data-page="query"]').classList.add('on');
+  document.getElementById('page-query').classList.add('on');
+}
+
+// ═══════════════════════════════════════════════════════
+// THREAT ACTORS
+// ═══════════════════════════════════════════════════════
+async function loadActors(){
+  try {
+    var r = await fetch('/api/actors');
+    var actors = await r.json();
+    var grid = document.getElementById('actor-grid');
+    grid.innerHTML = '';
+    actors.forEach(function(a){
+      var card = document.createElement('div');
+      card.className = 'actor-card';
+      var sevCls = 'sev-' + a.severity;
+      card.innerHTML = '<div class="ac-head"><div class="ac-icon">'+esc(a.icon)+'</div>'
+        +'<div><div class="ac-name">'+esc(a.name)+'</div><div class="ac-origin">'+esc(a.origin)+' · '+esc(a.sponsor)+'</div></div></div>'
+        +'<div class="ac-tags">'
+        +'<span class="badge '+sevCls+'">'+esc(a.severity)+'</span>'
+        +(a.active ? '<span class="badge" style="background:rgba(255,51,85,.1);color:var(--red);border:1px solid rgba(255,51,85,.3)">ACTIVE</span>' : '')
+        +'</div>'
+        +'<div class="ac-desc">'+esc(a.desc.slice(0,100))+'...</div>'
+        +'<div class="ac-detail" id="acd-'+a.id+'">'
+        +'<div class="ac-sec">TARGETS</div><div class="ac-list">'+a.targets.map(function(t){ return '<span class="ac-tool">'+esc(t)+'</span>'; }).join('')+'</div>'
+        +'<div class="ac-sec">RECENT CAMPAIGNS</div><div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">'+a.campaigns.map(function(c){ return '• '+esc(c); }).join('<br>')+'</div>'
+        +'<button class="gen-query-btn" onclick="queryFromActor(\''+esc(a.name)+'\',\''+esc(a.ttps ? a.ttps.join(', ') : '')+'\')">⚡ Generate Detection Pack</button>'
+        +'</div>'
+        +'<div style="font-size:11px;color:var(--cyan);margin-top:8px;cursor:pointer" id="ac-more-'+a.id+'">▼ Show details</div>';
+      card.addEventListener('click', function(e){
+        if(e.target.closest('.gen-query-btn')) return;
+        var det = document.getElementById('acd-'+a.id);
+        var more = document.getElementById('ac-more-'+a.id);
+        if(det){ det.classList.toggle('show'); if(more) more.textContent = det.classList.contains('show') ? '▲ Hide' : '▼ Show details'; }
+      });
+      grid.appendChild(card);
+    });
+  } catch(err){ document.getElementById('actor-grid').innerHTML = '<div class="errbox">'+esc(err.message)+'</div>'; }
+}
+
+function queryFromActor(name, ttps){
+  document.getElementById('qctx').value = 'Detect '+name+' activity. Their known MITRE techniques are: '+ttps+'. Generate detection queries.';
+  document.querySelectorAll('.navbtn').forEach(function(b){ b.classList.remove('on'); });
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelector('[data-page="query"]').classList.add('on');
+  document.getElementById('page-query').classList.add('on');
+}
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function flash(el){ el.style.borderColor='var(--red)'; setTimeout(function(){ el.style.borderColor=''; }, 1500); }
+</script>
+</body>
+</html>
